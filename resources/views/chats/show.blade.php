@@ -53,12 +53,81 @@
         // Прокрутка вниз
         chatContainer.scrollTop = chatContainer.scrollHeight;
 
+        // Функція додавання повідомлення
+        function addMessage(message, isCurrentUser) {
+            console.log('Adding message to chat:', message);
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'flex ' + (isCurrentUser ? 'justify-end' : 'justify-start');
+            
+            const messageContent = `
+                <div class="max-w-xs md:max-w-md px-4 py-2 rounded-lg ${isCurrentUser ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'}">
+                    <p class="text-sm font-semibold">${message.user.name}</p>
+                    <p>${message.content}</p>
+                    <p class="text-xs opacity-75 mt-1">${new Date().toLocaleTimeString()}</p>
+                </div>
+            `;
+            
+            messageDiv.innerHTML = messageContent;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // WebSocket підключення
+        console.log('Initializing WebSocket connection');
+
+        // Чекаємо на ініціалізацію Echo
+        setTimeout(function() {
+            if (window.Echo && typeof window.Echo.join === 'function') {
+                try {
+                    console.log('Connecting to WebSocket channel: chat.{{ $chat->id }}');
+                    
+                    const channel = window.Echo.join('chat.{{ $chat->id }}');
+                    
+                    console.log('✅ Successfully joined WebSocket channel');
+
+                    // Слухаємо нові повідомлення
+                    channel.listen('.message.sent', function(e) {
+                        console.log('📨 New message received via WebSocket:', e);
+                        
+                        // Додаємо повідомлення тільки якщо воно не від поточного користувача
+                        if (e.message.user_id !== {{ auth()->id() }}) {
+                            addMessage(e.message, false);
+                        }
+                    });
+
+                    // Відладка користувачів
+                    channel.here(function(users) {
+                        console.log('Users currently in chat:', users);
+                    });
+
+                    channel.joining(function(user) {
+                        console.log('User joining:', user.name);
+                    });
+
+                    channel.leaving(function(user) {
+                        console.log('User leaving:', user.name);
+                    });
+
+                } catch (error) {
+                    console.error('WebSocket connection error:', error);
+                }
+            } else {
+                console.error('Echo is not properly initialized');
+            }
+        }, 500);
+
         // Відправка повідомлення
         messageForm.addEventListener('submit', function(e) {
             e.preventDefault();
             
             const content = messageInput.value.trim();
-            if (!content) return;
+            if (!content) {
+                alert('Please enter a message');
+                return;
+            }
+
+            console.log('Sending message:', content);
 
             fetch('{{ route("chats.send-message", $chat) }}', {
                 method: 'POST',
@@ -69,33 +138,23 @@
                 },
                 body: JSON.stringify({ content: content })
             })
-            .then(response => response.json())
-            .then(data => {
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                console.log('Message send response:', data);
                 if (data.success) {
                     messageInput.value = '';
-                    // Просте оновлення - перезавантаження сторінки
-                    location.reload();
+                    // Додаємо повідомлення локально
+                    addMessage(data.message, true);
                 }
             })
-            .catch(error => console.error('Error:', error));
+            .catch(function(error) {
+                console.error('Error sending message:', error);
+            });
         });
 
-        // Автоматичне оновлення чату кожні 5 секунд
-        setInterval(() => {
-            fetch('{{ route("chats.show", $chat) }}?ajax=1')
-                .then(response => response.text())
-                .then(html => {
-                    const tempDiv = document.createElement('div');
-                    tempDiv.innerHTML = html;
-                    const newMessages = tempDiv.querySelector('#chat-container').innerHTML;
-                    const currentMessages = chatContainer.innerHTML;
-                    
-                    if (newMessages !== currentMessages) {
-                        chatContainer.innerHTML = newMessages;
-                        chatContainer.scrollTop = chatContainer.scrollHeight;
-                    }
-                });
-        }, 1000);
+        console.log('Chat interface initialized');
     });
 </script>
 </x-app-layout>
