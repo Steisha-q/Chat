@@ -13,7 +13,6 @@ class Message extends Model
 
     protected $casts = [
         'viewed_at' => 'datetime',
-        'created_at' => 'datetime',
     ];
 
     public function user()

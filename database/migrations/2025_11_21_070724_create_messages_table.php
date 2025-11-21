@@ -13,8 +13,8 @@ return new class extends Migration
             $table->text('content');
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
             $table->foreignId('chat_id')->constrained()->onDelete('cascade');
-            $table->timestamp('created_at')->useCurrent();
             $table->timestamp('viewed_at')->nullable();
+            $table->timestamps();
         });
     }
 
