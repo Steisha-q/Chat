@@ -45,4 +45,26 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function participants()
+{
+    return $this->hasMany(Participant::class);
+}
+
+public function messages()
+{
+    return $this->hasMany(Message::class);
+}
+
+public function chats()
+{
+    return $this->belongsToMany(Chat::class, 'participants')
+                ->using(Participant::class)
+                ->withTimestamps();
+}
+
+public function messageStatuses()
+{
+    return $this->hasMany(MessageStatus::class);
+}
 }
